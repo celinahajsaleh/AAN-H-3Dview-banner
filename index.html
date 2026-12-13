@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AirAwareNetwork Hackathon entrance arch, 3D mockup</title>
+<meta name="claude:search" content="An interactive, rotatable 3D mockup of a single rectangular event entrance arch for the AirAwareNetwork Hackathon, with the supplied print artwork mapped onto all twelve faces. Drag to orbit, scroll or pinch to zoom, and jump to front, three-quarter, rear and underneath camera views. Looks like an architectural exhibition-branding visualization on a pale floor.">
+<style>
+:root{color-scheme:light dark;--bg:#e9e7e3;--ink:#13202a;--bar:rgba(255,255,255,.82);--line:rgba(19,32,42,.14);--acc:#0b6f86}
+:root[data-theme=dark]{--bar:rgba(255,255,255,.82)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.45 "Inter",system-ui,sans-serif;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+</head><body>
+<style>
+#stage{position:fixed;inset:0}#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+header{position:fixed;left:12px;top:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;pointer-events:none}
+header>*{pointer-events:auto}
+h1{margin:0;font-size:15px;font-weight:600;background:var(--bar);color:#13202a;padding:9px 13px;border-radius:10px;border:1px solid var(--line);backdrop-filter:blur(8px)}
+nav{display:flex;flex-wrap:wrap;gap:6px;background:var(--bar);padding:5px;border-radius:12px;border:1px solid var(--line);backdrop-filter:blur(8px)}
+nav button{font:inherit;font-weight:600;min-height:40px;padding:0 13px;border:0;border-radius:8px;background:transparent;color:#13202a;cursor:pointer}
+nav button[aria-pressed=true]{background:var(--acc);color:#fff}
+nav button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:var(--bar);color:#13202a;border:1px solid var(--line);padding:7px 12px;border-radius:999px;font-size:13px;white-space:nowrap}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-weight:600;color:#13202a}
+</style>
+<div id="stage"></div>
+<header>
+  <h1>AirAwareNetwork Hackathon · entrance arch</h1>
+  <nav id="views">
+    <button data-v="front" aria-pressed="false">Front</button>
+    <button data-v="front34" aria-pressed="true">Front ¾</button>
+    <button data-v="rear34" aria-pressed="false">Rear ¾</button>
+    <button data-v="underside" aria-pressed="false">Underneath</button>
+  </nav>
+</header>
+<div id="hint">Drag to orbit · scroll or pinch to zoom · right-drag to pan</div>
+<div id="load">Loading artwork…</div>
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './OrbitControls.js';
+import { buildScene, VIEWS } from './scene.js';
+{
+  const stage = document.getElementById('stage'), load = document.getElementById('load');
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.08;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  stage.appendChild(renderer.domElement);
+  const cam = new THREE.PerspectiveCamera(44, 1, 0.05, 200);
+  const controls = new OrbitControls(cam, renderer.domElement);
+  controls.enableDamping = true; controls.maxDistance = 30; controls.minDistance = 0.6;
+  let scene = null;
+  const size = () => { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); };
+  new ResizeObserver(size).observe(stage); size();
+  const go = (name) => {
+    const v = VIEWS[name];
+    cam.fov = v.fov; cam.position.set(...v.pos); controls.target.set(...v.target);
+    cam.updateProjectionMatrix(); controls.update();
+    for (const b of document.querySelectorAll('#views button')) b.setAttribute('aria-pressed', b.dataset.v === name);
+  };
+  document.getElementById('views').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(b.dataset.v); });
+  try {
+    ({ scene } = await buildScene(THREE, './tex', renderer, { shadowRes: 2048 }));
+    load.remove(); go('front34');
+    renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, cam); });
+  } catch (err) { load.textContent = 'Could not load the artwork: ' + err.message; }
+}
+</script>
+</body></html>
